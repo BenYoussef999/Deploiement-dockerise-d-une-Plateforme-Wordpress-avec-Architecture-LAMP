@@ -1,13 +1,23 @@
-FROM mariadb:11
+FROM ubuntu:24.04
 
-LABEL description="Image MariaDB personnalisée pour WordPress"
+ENV DEBIAN_FRONTEND=noninteractive
 
-# Copie du script d'init + correction des fins de ligne Windows (CRLF -> LF)
-COPY init.sh /docker-entrypoint-initdb.d/init.sh
-RUN sed -i 's/\r$//' /docker-entrypoint-initdb.d/init.sh \
-    && chmod +x /docker-entrypoint-initdb.d/init.sh
+LABEL description="Image MariaDB personnalisee pour WordPress"
 
-# Réglages pour WordPress (accents, emojis)
-CMD ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends mariadb-server \
+ && rm -rf /var/lib/apt/lists/* \
+ && rm -rf /var/lib/mysql/* \
+ && mkdir -p /run/mysqld \
+ && chown mysql:mysql /run/mysqld
 
+# Ecoute sur toutes les interfaces du reseau Docker + utf8mb4 (accents, emojis)
+COPY mariadb-wordpress.cnf /etc/mysql/mariadb.conf.d/99-wordpress.cnf
+COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+
+VOLUME /var/lib/mysql
 EXPOSE 3306
+
+ENTRYPOINT ["entrypoint.sh"]
+CMD ["mariadbd", "--user=mysql"]
