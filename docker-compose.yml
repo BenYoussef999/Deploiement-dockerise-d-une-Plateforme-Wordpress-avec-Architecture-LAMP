@@ -1,0 +1,53 @@
+services:
+  db:
+    build: ./db
+    image: wp-lamp/db:1.0
+    container_name: wp_db
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD}
+      WORDPRESS_DB_NAME: ${WORDPRESS_DB_NAME}
+      WORDPRESS_DB_USER: ${WORDPRESS_DB_USER}
+      WORDPRESS_DB_PASSWORD: ${WORDPRESS_DB_PASSWORD}
+    ports:
+      - "${DB_PORT}:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+    networks: [wp_network]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  wordpress:
+    build: ./wordpress
+    image: wp-lamp/wordpress:1.0
+    env_file: .env
+    volumes:
+      - wp_files:/var/www/html
+    networks: [wp_network]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build: ./web
+    image: wp-lamp/web:1.0
+    ports:
+      - "${WEB_PORT}:80"
+    volumes:
+      - wp_files:/var/www/html:ro
+    networks: [wp_network]
+    depends_on: [wordpress]
+
+volumes:
+  db_data:
+    name: db_data
+  wp_files:
+    name: wp_files
+
+networks:
+  wp_network:
+    name: wp_network
+    driver: bridge
